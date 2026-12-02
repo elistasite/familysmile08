@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>Админка · Family Smile</title>
+<style>
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Inter,system-ui,Arial,sans-serif;color:#0a0a0a;background:#fff}
+.w{width:min(1100px,100% - 24px);margin:0 auto;padding:18px 0 60px}
+h1{font-size:24px;margin:0 0 14px;letter-spacing:-.02em}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:18px;border-bottom:1px solid #0a0a0a;padding-bottom:12px}
+button,.b{font:inherit;font-weight:600;padding:9px 14px;border:1px solid #0a0a0a;border-radius:12px;background:#fff;color:#0a0a0a;cursor:pointer;text-decoration:none}
+button:hover,.b:hover{background:#f2f2f2}.pri{background:#0a0a0a;color:#fff}.pri:hover{background:#2b2b2b}
+.tab.on{background:#0a0a0a;color:#fff}.sp{margin-left:auto}
+input,select{font:inherit;padding:9px 11px;border:1px solid #0a0a0a;border-radius:12px;background:#fff;color:#0a0a0a;min-width:0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #ddd;vertical-align:middle}th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:#595959}
+.row{display:grid;gap:8px;grid-template-columns:1fr 1fr 2fr 1fr auto;margin-bottom:8px}.row.d{grid-template-columns:1fr 1fr auto}.set{display:grid;gap:10px;max-width:520px}
+label{display:grid;gap:4px;font-weight:600;font-size:13px}
+.st{padding:3px 10px;border:1px solid #0a0a0a;border-radius:12px;font-size:12px;font-weight:700}.new{background:#0a0a0a;color:#fff}
+#login{max-width:340px;margin:12vh auto;display:grid;gap:10px}.err{color:#b00020;min-height:20px}
+@media(max-width:760px){.row,.row.d{grid-template-columns:1fr}}
+</style></head><body><div class="w">
+<div id="login" hidden><h1>Вход в админку</h1><input id="pw" type="password" placeholder="Пароль" autocomplete="current-password"><button class="pri" id="go">Войти</button><div class="err" id="err"></div></div>
+<div id="app" hidden>
+<h1>Family Smile · админка</h1>
+<div class="bar"><button class="tab on" data-t="leads">Заявки</button><button class="tab" data-t="doctors">Врачи</button><button class="tab" data-t="services">Услуги</button><button class="tab" data-t="settings">Контакты</button><a class="b sp" href="/" target="_blank">Сайт</a><button id="out">Выйти</button></div>
+<div id="view"></div></div></div>
+<script>
+var $=function(s){return document.querySelector(s)},tab='leads';
+function api(m,u,b){return fetch('/api'+u,{method:m,headers:{'Content-Type':'application/json'},body:b?JSON.stringify(b):undefined}).then(function(r){if(r.status===401){show(false);throw new Error('auth')}return r.json()})}
+function show(ok){$('#login').hidden=ok;$('#app').hidden=!ok;if(ok)load()}
+function el(t,p,c){var e=document.createElement(t);if(p)Object.keys(p).forEach(function(k){if(k==='on')Object.keys(p.on).forEach(function(n){e.addEventListener(n,p.on[n])});else e[k]=p[k]});(c||[]).forEach(function(x){e.append(x)});return e}
+$('#go').onclick=function(){api('POST','/login',{password:$('#pw').value}).then(function(j){if(j.ok)show(true);else $('#err').textContent=j.error||'Ошибка'}).catch(function(){})};
+$('#pw').onkeydown=function(e){if(e.key==='Enter')$('#go').click()};
+$('#out').onclick=function(){api('POST','/logout').then(function(){show(false)}).catch(function(){})};
+[].forEach.call(document.querySelectorAll('.tab'),function(b){b.onclick=function(){tab=b.dataset.t;[].forEach.call(document.querySelectorAll('.tab'),function(x){x.classList.toggle('on',x===b)});load()}});
+var ST={new:'Новая',called:'Позвонили',done:'Записали',spam:'Спам'};
+function load(){var v=$('#view');v.textContent='';
+ if(tab==='leads')api('GET','/admin/leads').then(function(rows){
+  var t=el('table',0,[el('tr',0,['Дата','Имя','Телефон','Тема','Статус',''].map(function(h){return el('th',{textContent:h})}))]);
+  rows.forEach(function(r){var sel=el('select',{on:{change:function(){api('PATCH','/admin/leads/'+r.id,{status:sel.value})}}},Object.keys(ST).map(function(k){return el('option',{value:k,textContent:ST[k],selected:k===r.status})}));
+   t.append(el('tr',0,[el('td',{textContent:r.created_at}),el('td',{textContent:r.name}),el('td',0,[el('a',{href:'tel:'+r.phone.replace(/[^+\d]/g,''),textContent:r.phone})]),el('td',{textContent:r.topic||''}),el('td',0,[sel]),el('td',0,[el('button',{textContent:'Удалить',on:{click:function(){if(confirm('Удалить заявку?'))api('DELETE','/admin/leads/'+r.id).then(load)}}})])]))});
+  v.append(el('p',0,[el('a',{className:'b',href:'/api/admin/leads/export.csv',textContent:'Скачать CSV'}),' Всего: '+rows.length]),rows.length?t:el('p',{textContent:'Заявок пока нет.'}))}).catch(function(){});
+ else if(tab==='doctors')api('GET','/content').then(function(c){
+  c.doctors.forEach(function(d){var n=el('input',{value:d.name}),r=el('input',{value:d.role||''});
+   v.append(el('div',{className:'row d'},[n,r,el('span',0,[el('button',{textContent:'Сохранить',on:{click:function(){api('PUT','/admin/doctors/'+d.id,{name:n.value,role:r.value}).then(function(){flash(this)})}}}),' ',el('button',{textContent:'Удалить',on:{click:function(){if(confirm('Удалить врача?'))api('DELETE','/admin/doctors/'+d.id).then(load)}}})])]))});
+  var n=el('input',{placeholder:'ФИО'}),r=el('input',{placeholder:'Должность'});
+  v.append(el('h3',{textContent:'Добавить'}),el('div',{className:'row d'},[n,r,el('button',{className:'pri',textContent:'Добавить',on:{click:function(){api('POST','/admin/doctors',{name:n.value,role:r.value}).then(load)}}})]))});
+ else if(tab==='services')api('GET','/content').then(function(c){
+  c.services.forEach(function(s){var a=el('input',{value:s.title}),d=el('input',{value:s.description||''}),p=el('input',{value:s.price||'',placeholder:'Цена, например от 1 500 ₽'});
+   v.append(el('div',{className:'row'},[a,p,d,el('span'),el('span',0,[el('button',{textContent:'Сохранить',on:{click:function(){api('PUT','/admin/services/'+s.id,{title:a.value,description:d.value,price:p.value})}}}),' ',el('button',{textContent:'Удалить',on:{click:function(){if(confirm('Удалить услугу?'))api('DELETE','/admin/services/'+s.id).then(load)}}})])]))});
+  var a=el('input',{placeholder:'Название'}),p=el('input',{placeholder:'Цена'}),d=el('input',{placeholder:'Описание'});
+  v.append(el('h3',{textContent:'Добавить'}),el('div',{className:'row'},[a,p,d,el('span'),el('button',{className:'pri',textContent:'Добавить',on:{click:function(){api('POST','/admin/services',{title:a.value,price:p.value,description:d.value}).then(load)}}})]))});
+ else api('GET','/content').then(function(c){var s=c.settings||{},f={};
+  var box=el('div',{className:'set'},[['phone','Телефон'],['address','Адрес'],['hours','Режим работы']].map(function(k){f[k[0]]=el('input',{value:s[k[0]]||''});return el('label',{textContent:k[1]},[f[k[0]]])}));
+  box.append(el('button',{className:'pri',textContent:'Сохранить',on:{click:function(){var b={};Object.keys(f).forEach(function(k){b[k]=f[k].value});api('PUT','/admin/settings',b).then(function(){alert('Сохранено')})}}}));v.append(box)})}
+function flash(){}
+api('GET','/admin/leads').then(function(){show(true)}).catch(function(){show(false)});
+</script></body></html>

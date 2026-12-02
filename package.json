@@ -1,0 +1,8 @@
+{
+  "name": "family-smile-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Сайт стоматологии «Family Smile» с базой данных заявок и контента",
+  "engines": { "node": ">=22.5" },
+  "scripts": { "start": "node --no-warnings server.js" }
+}
